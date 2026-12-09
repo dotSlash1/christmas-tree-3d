@@ -1,0 +1,2270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Merry Christmas — 3D 卡通小恐龙圣诞树</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Noto+Serif+SC:wght@300;400&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: radial-gradient(circle at 50% 44%, #0c1d42 0%, #050c1f 48%, #010207 100%);
+      color: #f8ecd4;
+      font-family: 'Cormorant Garamond', 'Noto Serif SC', Georgia, 'Times New Roman', serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* 底部柔和暗角渐层，保证文字与星尘光阵自然分离 */
+    .bottom-vignette {
+      position: fixed;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 140px;
+      z-index: 10;
+      pointer-events: none;
+      background: linear-gradient(
+        to top,
+        rgba(1, 3, 10, 0.80) 0%,
+        rgba(2, 6, 18, 0.34) 52%,
+        rgba(2, 6, 18, 0) 100%
+      );
+    }
+
+    /* 右上角极简半透明毛玻璃控制栏 */
+    .glass-controls {
+      position: fixed;
+      top: 20px;
+      right: 22px;
+      z-index: 100;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      padding: 5px;
+      border-radius: 999px;
+      pointer-events: auto;
+      background: rgba(8, 17, 40, 0.50);
+      backdrop-filter: blur(16px) saturate(140%);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      border: 1px solid rgba(255, 228, 174, 0.18);
+      box-shadow:
+        0 10px 34px rgba(0, 0, 0, 0.45),
+        inset 0 1px 0 rgba(255, 244, 220, 0.14);
+      transition: border-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .glass-controls:hover {
+      border-color: rgba(255, 228, 174, 0.32);
+      box-shadow:
+        0 12px 38px rgba(0, 0, 0, 0.55),
+        0 0 24px rgba(246, 206, 128, 0.10),
+        inset 0 1px 0 rgba(255, 244, 220, 0.20);
+    }
+
+    .glass-btn {
+      appearance: none;
+      border: none;
+      outline: none;
+      background: transparent;
+      color: rgba(249, 237, 212, 0.88);
+      font-family: 'Noto Serif SC', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      font-size: 12px;
+      letter-spacing: 0.05em;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      pointer-events: auto;
+      transition:
+        background-color 0.3s ease,
+        color 0.3s ease,
+        box-shadow 0.3s ease,
+        transform 0.2s ease;
+      white-space: nowrap;
+    }
+
+    .glass-btn * {
+      pointer-events: none;
+    }
+
+    .glass-btn:hover {
+      background: rgba(255, 232, 185, 0.11);
+      color: #fff8ea;
+    }
+
+    .glass-btn:active {
+      transform: scale(0.95);
+    }
+
+    .glass-btn.is-active {
+      background: rgba(248, 214, 142, 0.16);
+      color: #fff2d6;
+      box-shadow: inset 0 0 14px rgba(255, 224, 158, 0.14);
+    }
+
+    .glass-btn svg {
+      width: 13.5px;
+      height: 13.5px;
+      flex-shrink: 0;
+      opacity: 0.92;
+      transition: transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+    }
+
+    .glass-btn.is-spinning svg {
+      animation: slowSpin 9s linear infinite;
+    }
+
+    .glass-divider {
+      width: 1px;
+      height: 15px;
+      background: linear-gradient(
+        to bottom,
+        rgba(255, 228, 174, 0),
+        rgba(255, 228, 174, 0.26),
+        rgba(255, 228, 174, 0)
+      );
+      margin: 0 2px;
+      pointer-events: none;
+    }
+
+    .status-dot {
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: rgba(255, 232, 185, 0.28);
+      transition: background-color 0.35s ease, box-shadow 0.35s ease;
+    }
+
+    .glass-btn.is-active .status-dot {
+      background: #ffd989;
+      box-shadow: 0 0 8px rgba(255, 217, 137, 0.95);
+    }
+
+    @keyframes slowSpin {
+      from { transform: rotate(0deg); }
+      to { transform: rotate(360deg); }
+    }
+
+    /* 底部居中优雅衬线体微光文字 */
+    .title-overlay {
+      position: fixed;
+      left: 50%;
+      bottom: clamp(18px, 3.2vh, 34px);
+      transform: translateX(-50%) translateY(12px);
+      z-index: 20;
+      pointer-events: none;
+      text-align: center;
+      width: max-content;
+      max-width: 92vw;
+      opacity: 0;
+      transition: opacity 1.6s cubic-bezier(0.22, 1, 0.36, 1), transform 1.6s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .title-overlay.is-visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .merry-title {
+      font-family: 'Cormorant Garamond', 'Didot', 'Bodoni MT', 'Times New Roman', Georgia, serif;
+      font-weight: 500;
+      font-style: italic;
+      font-size: clamp(1.8rem, 3.4vw, 2.75rem);
+      letter-spacing: 0.22em;
+      padding-left: 0.22em;
+      line-height: 1.15;
+      color: transparent;
+      background: linear-gradient(
+        180deg,
+        #fffef9 0%,
+        #fae3b2 55%,
+        #deb05c 100%
+      );
+      -webkit-background-clip: text;
+      background-clip: text;
+      filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.65))
+              drop-shadow(0 0 16px rgba(255, 215, 130, 0.38))
+              drop-shadow(0 0 34px rgba(236, 176, 82, 0.20));
+      animation: titleBreathe 4.8s ease-in-out infinite;
+    }
+
+    .hint-caption {
+      margin-top: 6px;
+      font-family: 'Noto Serif SC', 'PingFang SC', serif;
+      font-weight: 300;
+      font-size: 11.5px;
+      letter-spacing: 0.22em;
+      padding-left: 0.22em;
+      color: rgba(246, 232, 202, 0.52);
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.85);
+      transition: opacity 1.4s ease;
+    }
+
+    .hint-caption.is-faded {
+      opacity: 0.26;
+    }
+
+    @keyframes titleBreathe {
+      0%, 100% {
+        opacity: 0.86;
+        filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.65))
+                drop-shadow(0 0 10px rgba(255, 215, 130, 0.26))
+                drop-shadow(0 0 26px rgba(236, 176, 82, 0.12));
+      }
+      50% {
+        opacity: 1;
+        filter: drop-shadow(0 2px 10px rgba(0, 0, 0, 0.65))
+                drop-shadow(0 0 18px rgba(255, 226, 156, 0.56))
+                drop-shadow(0 0 42px rgba(244, 188, 92, 0.30));
+      }
+    }
+
+    @media (max-width: 640px) {
+      .glass-controls {
+        top: 14px;
+        right: 14px;
+        padding: 4px;
+      }
+
+      .glass-btn {
+        font-size: 11.5px;
+        padding: 6px 11px;
+        gap: 5px;
+      }
+
+      .hint-caption {
+        font-size: 10.5px;
+        letter-spacing: 0.15em;
+      }
+    }
+  </style>
+
+  <!-- ES Module Import Map (Three.js v0.170.0 via jsDelivr CDN) -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-container" aria-label="3D 卡通小恐龙圣诞树交互画布"></div>
+  <div class="bottom-vignette" aria-hidden="true"></div>
+
+  <!-- 右上角极简半透明毛玻璃控制栏 -->
+  <div id="glass-controls" class="glass-controls" role="toolbar" aria-label="场景控制">
+    <button
+      id="btn-replay"
+      class="glass-btn"
+      type="button"
+      title="从无到有重播圣诞树生成动画"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="1 4 1 10 7 10" />
+        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+      </svg>
+      <span>重播生成</span>
+    </button>
+
+    <span class="glass-divider" aria-hidden="true"></span>
+
+    <button
+      id="btn-rotate"
+      class="glass-btn is-active is-spinning"
+      type="button"
+      title="开启或关闭镜头自动旋转"
+      aria-pressed="true"
+    >
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12a9 9 0 1 1-2.64-6.36" />
+        <polyline points="21 3 21 9 15 9" />
+      </svg>
+      <span id="rotate-label">自动旋转</span>
+      <span class="status-dot" aria-hidden="true"></span>
+    </button>
+  </div>
+
+  <!-- 底部居中微光衬线体文字 -->
+  <div id="title-overlay" class="title-overlay">
+    <h1 class="merry-title">Merry Christmas</h1>
+    <p id="hint-caption" class="hint-caption">拖拽 360° 欣赏 · 滚轮缩放 · 点击放飞金色星光</p>
+  </div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+    import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+    import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+    import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+    import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+
+    /* =========================================================================
+       1. 场景、相机、电影级 4 点角色布光与 HDR 辉光后期管线
+       ========================================================================= */
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+
+    const getPixelRatio = () => Math.min(window.devicePixelRatio || 1, 2);
+    let pixelRatio = getPixelRatio();
+
+    const camera = new THREE.PerspectiveCamera(
+      43,
+      window.innerWidth / window.innerHeight,
+      0.1,
+      180
+    );
+
+    const setResponsiveCamera = (initial = false) => {
+      const aspect = window.innerWidth / window.innerHeight;
+      camera.aspect = aspect;
+      camera.updateProjectionMatrix();
+      if (initial) {
+        const distScale = aspect < 0.88 ? 0.88 / Math.max(aspect, 0.50) : 1.0;
+        camera.position.set(0, 6.2, 24.8 * distScale);
+      }
+    };
+    setResponsiveCamera(true);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      powerPreference: 'high-performance',
+      alpha: false
+    });
+    renderer.setPixelRatio(pixelRatio);
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.0;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    container.appendChild(renderer.domElement);
+
+    // HalfFloat HDR RenderTarget
+    const renderTarget = new THREE.WebGLRenderTarget(
+      Math.floor(window.innerWidth * pixelRatio),
+      Math.floor(window.innerHeight * pixelRatio),
+      {
+        type: THREE.HalfFloatType,
+        minFilter: THREE.LinearFilter,
+        magFilter: THREE.LinearFilter
+      }
+    );
+
+    const composer = new EffectComposer(renderer, renderTarget);
+    composer.setPixelRatio(pixelRatio);
+    composer.setSize(window.innerWidth, window.innerHeight);
+
+    const renderPass = new RenderPass(scene, camera);
+    composer.addPass(renderPass);
+
+    // 精准阈值：保持 3D 小恐龙身体明快润泽不泛白，同时让丝带、彩灯、星冠与星光呈现梦幻辉光
+    const bloomPass = new UnrealBloomPass(
+      new THREE.Vector2(window.innerWidth, window.innerHeight),
+      0.46, // strength
+      0.44, // radius
+      0.80  // threshold
+    );
+    composer.addPass(bloomPass);
+
+    const outputPass = new OutputPass();
+    composer.addPass(outputPass);
+
+    // 轨道控制器：360° 自由旋转、滚轮放大细看每一只 3D 小恐龙
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 5.1, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.055;
+    controls.enablePan = false;
+    controls.minDistance = 6.5;
+    controls.maxDistance = 38.0;
+    controls.minPolarAngle = 0.22;
+    controls.maxPolarAngle = Math.PI * 0.54;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.50;
+
+    let autoRotateEnabled = true;
+    let resumeRotateTimer = null;
+
+    controls.addEventListener('start', () => {
+      if (resumeRotateTimer) {
+        clearTimeout(resumeRotateTimer);
+        resumeRotateTimer = null;
+      }
+      controls.autoRotate = false;
+    });
+
+    controls.addEventListener('end', () => {
+      if (autoRotateEnabled) {
+        resumeRotateTimer = setTimeout(() => {
+          if (autoRotateEnabled) controls.autoRotate = true;
+        }, 2000);
+      }
+    });
+
+    // 空间尺寸常量
+    const TREE_BASE_Y = 0.45;
+    const TREE_HEIGHT = 11.7;
+    const TREE_RADIUS = 4.35;
+    const STAR_Y = TREE_BASE_Y + TREE_HEIGHT + 0.95;
+
+    // 影棚级 4 点角色布光（让 3D 黄色小恐龙呈现柔和软陶/皮克斯电影立体质感）
+    const hemiLight = new THREE.HemisphereLight(0xfff6e2, 0x1a2e5c, 1.25);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4dc, 1.55);
+    keyLight.position.set(11, 17, 15);
+    scene.add(keyLight);
+
+    const fillLight = new THREE.DirectionalLight(0xa8c8ff, 0.55);
+    fillLight.position.set(-14, 9, 10);
+    scene.add(fillLight);
+
+    const rimLight = new THREE.DirectionalLight(0xffcb68, 0.95);
+    rimLight.position.set(-8, 12, -14);
+    scene.add(rimLight);
+
+    const starPointLight = new THREE.PointLight(0xffd274, 0.0, 22, 1.4);
+    starPointLight.position.set(0, STAR_Y, 0);
+    scene.add(starPointLight);
+
+    const basePointLight = new THREE.PointLight(0xffbe5e, 0.0, 18, 1.5);
+    basePointLight.position.set(0, 1.4, 0);
+    scene.add(basePointLight);
+
+    const sharedUniforms = {
+      uTime: { value: 0 },
+      uBuildTime: { value: 0 },
+      uGroundBuild: { value: 0 },
+      uRibbonGrow: { value: 0 },
+      uPixelRatio: { value: pixelRatio },
+      uResolution: { value: new THREE.Vector2(window.innerWidth, window.innerHeight) }
+    };
+
+    /* =========================================================================
+       2. 纯净午夜蓝 -> 墨黑径向渐变星空背景（无雪花、无爱心）
+       ========================================================================= */
+    function createMidnightBackdrop() {
+      const geo = new THREE.PlaneGeometry(2, 2);
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uResolution: sharedUniforms.uResolution,
+          uTime: sharedUniforms.uTime
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            gl_Position = vec4(position.xy, 0.9999, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform vec2 uResolution;
+          uniform float uTime;
+          varying vec2 vUv;
+
+          float hash12(vec2 p) {
+            vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+            p3 += dot(p3, p3.yzx + 33.33);
+            return fract((p3.x + p3.y) * p3.z);
+          }
+
+          void main() {
+            vec2 aspect = vec2(uResolution.x / max(uResolution.y, 1.0), 1.0);
+            vec2 centered = (vUv - vec2(0.5, 0.48)) * aspect;
+            float dist = length(centered);
+
+            vec3 coreBlue = vec3(0.0095, 0.025, 0.074);
+            vec3 midNavy  = vec3(0.0026, 0.0076, 0.025);
+            vec3 edgeInk  = vec3(0.0003, 0.0009, 0.0030);
+
+            vec3 col = mix(coreBlue, midNavy, smoothstep(0.0, 0.50, dist));
+            col = mix(col, edgeInk, smoothstep(0.38, 1.06, dist));
+
+            float breathe = 0.92 + 0.08 * sin(uTime * 0.45);
+            float halo = exp(-dist * dist * 5.6) * breathe;
+            col += vec3(0.005, 0.010, 0.024) * halo;
+
+            float dither = (hash12(gl_FragCoord.xy) - 0.5) / 255.0;
+            col = max(col + dither, 0.0);
+
+            gl_FragColor = vec4(col, 1.0);
+          }
+        `,
+        depthTest: false,
+        depthWrite: false
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = -1000;
+      scene.add(mesh);
+    }
+
+    function createDistantNightStars() {
+      const count = 480;
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const sizes = new Float32Array(count);
+      const phases = new Float32Array(count);
+
+      const palette = [
+        new THREE.Color('#c8ddff'),
+        new THREE.Color('#eef5ff'),
+        new THREE.Color('#ffebc4'),
+        new THREE.Color('#9ec0f5')
+      ];
+
+      for (let i = 0; i < count; i++) {
+        const radius = 52 + Math.random() * 45;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(Math.random() * 1.1 - 0.1);
+        positions[i * 3] = radius * Math.sin(phi) * Math.cos(theta);
+        positions[i * 3 + 1] = radius * Math.cos(phi) + 4.0;
+        positions[i * 3 + 2] = radius * Math.sin(phi) * Math.sin(theta);
+
+        const c = palette[Math.floor(Math.random() * palette.length)];
+        colors[i * 3] = c.r;
+        colors[i * 3 + 1] = c.g;
+        colors[i * 3 + 2] = c.b;
+
+        sizes[i] = 1.4 + Math.random() * 2.5;
+        phases[i] = Math.random() * Math.PI * 2;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(colors, 3));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(sizes, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(phases, 1));
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aPhase;
+          uniform float uTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vAlpha;
+
+          void main() {
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            float twinkle = 0.40 + 0.60 * sin(uTime * 1.1 + aPhase);
+            vColor = aColor;
+            vAlpha = twinkle * 0.58;
+            gl_PointSize = clamp(aSize * uPixelRatio * (52.0 / max(-mvPosition.z, 1.0)), 1.0, 5.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            float r = length(gl_PointCoord - 0.5) * 2.0;
+            if (r > 1.0) discard;
+            float glow = exp(-r * r * 7.5) * smoothstep(1.0, 0.6, r);
+            gl_FragColor = vec4(vColor * 0.55, glow * vAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending
+      });
+
+      const stars = new THREE.Points(geo, mat);
+      stars.renderOrder = -500;
+      scene.add(stars);
+      return stars;
+    }
+
+    /* =========================================================================
+       3. 高精 3D 卡通小恐龙模型构造器（1:1 还原圆润鹅蛋头、翠绿大眼、微笑小嘴、
+          奶油白圆肚、经典叉腰双臂、棕色小爪与俏皮短尾，合并为 2 个 InstancedMesh）
+       ========================================================================= */
+    function mergeColoredGeometries(parts) {
+      let totalVerts = 0;
+      const prepared = [];
+
+      for (const part of parts) {
+        let g = part.geo.clone();
+        if (!g.getAttribute('normal')) g.computeVertexNormals();
+        if (part.matrix) g.applyMatrix4(part.matrix);
+        if (g.index) g = g.toNonIndexed();
+
+        const posAttr = g.getAttribute('position');
+        const normAttr = g.getAttribute('normal');
+        const count = posAttr.count;
+        const colors = new Float32Array(count * 3);
+        const tmpColor = new THREE.Color();
+
+        for (let i = 0; i < count; i++) {
+          if (part.colorFn) {
+            part.colorFn(
+              posAttr.getX(i),
+              posAttr.getY(i),
+              posAttr.getZ(i),
+              tmpColor
+            );
+          } else {
+            tmpColor.set(part.color);
+          }
+          colors[i * 3] = tmpColor.r;
+          colors[i * 3 + 1] = tmpColor.g;
+          colors[i * 3 + 2] = tmpColor.b;
+        }
+
+        prepared.push({ pos: posAttr.array, norm: normAttr.array, col: colors, count });
+        totalVerts += count;
+      }
+
+      const mergedPos = new Float32Array(totalVerts * 3);
+      const mergedNorm = new Float32Array(totalVerts * 3);
+      const mergedCol = new Float32Array(totalVerts * 3);
+
+      let offset = 0;
+      for (const item of prepared) {
+        mergedPos.set(item.pos, offset * 3);
+        mergedNorm.set(item.norm, offset * 3);
+        mergedCol.set(item.col, offset * 3);
+        offset += item.count;
+      }
+
+      const out = new THREE.BufferGeometry();
+      out.setAttribute('position', new THREE.BufferAttribute(mergedPos, 3));
+      out.setAttribute('normal', new THREE.BufferAttribute(mergedNorm, 3));
+      out.setAttribute('color', new THREE.BufferAttribute(mergedCol, 3));
+      return out;
+    }
+
+    function buildCartoonDinoGeometries() {
+      const matteParts = [];
+      const glossyParts = [];
+
+      const m4 = (tx, ty, tz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+        const mat = new THREE.Matrix4();
+        const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'XYZ'));
+        mat.compose(new THREE.Vector3(tx, ty, tz), q, new THREE.Vector3(sx, sy, sz));
+        return mat;
+      };
+
+      // 柔和的暖黄 -> 蜜橘身体渐变色函数（还原图片皮克斯柔光质感）
+      const cTopYellow = new THREE.Color('#ffe64d');
+      const cMidGold = new THREE.Color('#ffbd26');
+      const cDeepAmber = new THREE.Color('#eb8314');
+      const yellowGradient = (_x, y, _z, out) => {
+        const t = THREE.MathUtils.clamp((y - 0.04) / 0.96, 0, 1);
+        if (t < 0.45) {
+          out.lerpColors(cDeepAmber, cMidGold, t / 0.45);
+        } else {
+          out.lerpColors(cMidGold, cTopYellow, (t - 0.45) / 0.55);
+        }
+      };
+
+      // 1. 圆润梨形胖躯干（LatheGeometry 保证过渡柔顺丝滑）
+      const torsoProfile = [
+        new THREE.Vector2(0.001, 0.12),
+        new THREE.Vector2(0.18, 0.135),
+        new THREE.Vector2(0.285, 0.21),
+        new THREE.Vector2(0.322, 0.33),
+        new THREE.Vector2(0.305, 0.46),
+        new THREE.Vector2(0.258, 0.55),
+        new THREE.Vector2(0.210, 0.61),
+        new THREE.Vector2(0.001, 0.625)
+      ];
+      matteParts.push({
+        geo: new THREE.LatheGeometry(torsoProfile, 22),
+        matrix: m4(0, 0, 0, 0, 0, 0, 1.0, 1.0, 0.88),
+        colorFn: yellowGradient
+      });
+
+      // 2. 标志性圆滚滚微尖鹅蛋头 + 嘟嘟腮帮
+      const headProfile = [
+        new THREE.Vector2(0.001, 0.54),
+        new THREE.Vector2(0.215, 0.565),
+        new THREE.Vector2(0.282, 0.635),
+        new THREE.Vector2(0.292, 0.72),
+        new THREE.Vector2(0.272, 0.82),
+        new THREE.Vector2(0.228, 0.91),
+        new THREE.Vector2(0.155, 0.975),
+        new THREE.Vector2(0.075, 1.01),
+        new THREE.Vector2(0.001, 1.022)
+      ];
+      matteParts.push({
+        geo: new THREE.LatheGeometry(headProfile, 22),
+        matrix: m4(0, 0, 0.012, 0, 0, 0, 1.02, 1.0, 0.92),
+        colorFn: yellowGradient
+      });
+
+      // 3. 奶油米白圆润大肚皮贴片
+      const cBellyCenter = new THREE.Color('#fff4d8');
+      const cBellyEdge = new THREE.Color('#ffe6b8');
+      matteParts.push({
+        geo: new THREE.SphereGeometry(0.215, 18, 14),
+        matrix: m4(0, 0.335, 0.218, 0.06, 0, 0, 1.04, 1.12, 0.42),
+        colorFn: (x, y, _z, out) => {
+          const d = Math.min(1, Math.hypot(x / 0.22, (y - 0.335) / 0.24));
+          out.lerpColors(cBellyCenter, cBellyEdge, d * d);
+        }
+      });
+
+      // 4. 左右经典「叉腰」圆滚滚双臂 + 每只手 3 颗棕色小爪
+      const clawColor = '#5e2b12';
+      for (const side of [-1, 1]) {
+        const armCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.23, 0.51, 0.01),
+          new THREE.Vector3(side * 0.37, 0.46, 0.025),
+          new THREE.Vector3(side * 0.41, 0.365, 0.045),
+          new THREE.Vector3(side * 0.31, 0.295, 0.095)
+        ]);
+        matteParts.push({
+          geo: new THREE.TubeGeometry(armCurve, 14, 0.088, 10, false),
+          colorFn: yellowGradient
+        });
+        // 肩部与手腕圆润封头
+        matteParts.push({
+          geo: new THREE.SphereGeometry(0.088, 10, 8),
+          matrix: m4(side * 0.31, 0.295, 0.095),
+          colorFn: yellowGradient
+        });
+        matteParts.push({
+          geo: new THREE.SphereGeometry(0.092, 10, 8),
+          matrix: m4(side * 0.23, 0.51, 0.01),
+          colorFn: yellowGradient
+        });
+
+        // 叉腰手指上的 3 颗可爱棕色小爪（朝向腰侧微弯）
+        const fingerYs = [0.335, 0.298, 0.262];
+        const fingerZs = [0.132, 0.145, 0.134];
+        for (let k = 0; k < 3; k++) {
+          matteParts.push({
+            geo: new THREE.ConeGeometry(0.021, 0.056, 8),
+            matrix: m4(
+              side * 0.262,
+              fingerYs[k],
+              fingerZs[k],
+              0.2,
+              0,
+              side * Math.PI * 0.46
+            ),
+            color: clawColor
+          });
+        }
+      }
+
+      // 5. 左右圆胖小短腿 + 肉嘟嘟脚掌 + 每只脚 3 颗棕色小脚趾
+      for (const side of [-1, 1]) {
+        // 腿柱
+        matteParts.push({
+          geo: new THREE.CylinderGeometry(0.112, 0.105, 0.16, 12),
+          matrix: m4(side * 0.155, 0.095, 0.015),
+          colorFn: yellowGradient
+        });
+        // 脚掌圆垫
+        matteParts.push({
+          geo: new THREE.SphereGeometry(0.112, 12, 10),
+          matrix: m4(side * 0.155, 0.055, 0.048, 0, 0, 0, 1.06, 0.62, 1.24),
+          colorFn: yellowGradient
+        });
+
+        // 3 颗圆润棕色脚趾
+        const toeOffsets = [-0.058, 0.0, 0.058];
+        for (let k = 0; k < 3; k++) {
+          matteParts.push({
+            geo: new THREE.SphereGeometry(0.026, 8, 6),
+            matrix: m4(
+              side * 0.155 + toeOffsets[k],
+              0.032,
+              0.158 - Math.abs(toeOffsets[k]) * 0.22,
+              0,
+              0,
+              0,
+              1.05,
+              0.82,
+              1.35
+            ),
+            color: clawColor
+          });
+        }
+      }
+
+      // 6. 背面俏皮短尾巴（360° 旋转观赏时完整立体）
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(0, 0.22, -0.20),
+        new THREE.Vector3(0, 0.21, -0.34),
+        new THREE.Vector3(0, 0.26, -0.45)
+      ]);
+      matteParts.push({
+        geo: new THREE.TubeGeometry(tailCurve, 10, 0.082, 10, false),
+        colorFn: yellowGradient
+      });
+      matteParts.push({
+        geo: new THREE.SphereGeometry(0.068, 10, 8),
+        matrix: m4(0, 0.26, -0.45, 0, 0, 0, 0.85, 0.85, 1.15),
+        color: '#f29319'
+      });
+
+      // 7. 乖巧微笑小嘴（深棕口腔 + 粉嫩小舌头）
+      matteParts.push({
+        geo: new THREE.SphereGeometry(0.046, 12, 10),
+        matrix: m4(0, 0.678, 0.264, 0.08, 0, 0, 1.38, 0.72, 0.32),
+        color: '#28100a'
+      });
+      matteParts.push({
+        geo: new THREE.SphereGeometry(0.030, 10, 8),
+        matrix: m4(0, 0.664, 0.273, 0.08, 0, 0, 1.25, 0.48, 0.25),
+        color: '#eb6c78'
+      });
+
+      // 8. 亮晶晶翠绿大眼睛（高光材质层：白眼仁 + 鲜绿虹膜 + 乌黑瞳孔 + 双高光点）
+      for (const side of [-1, 1]) {
+        const ex = side * 0.132;
+        const ey = 0.785;
+        const ez = 0.236;
+        const yaw = side * 0.24;
+
+        // 眼白
+        glossyParts.push({
+          geo: new THREE.SphereGeometry(0.068, 14, 12),
+          matrix: m4(ex, ey, ez, 0, yaw, 0, 0.94, 1.08, 0.52),
+          color: '#ffffff'
+        });
+        // 标志性翠绿色虹膜
+        glossyParts.push({
+          geo: new THREE.SphereGeometry(0.055, 14, 12),
+          matrix: m4(ex + side * 0.004, ey, ez + 0.017, 0, yaw, 0, 0.94, 1.06, 0.46),
+          color: '#2bc438'
+        });
+        // 乌黑大瞳孔
+        glossyParts.push({
+          geo: new THREE.SphereGeometry(0.039, 12, 10),
+          matrix: m4(ex + side * 0.007, ey, ez + 0.028, 0, yaw, 0, 0.94, 1.05, 0.42),
+          color: '#09090c'
+        });
+        // 主高光点（左上方灵动眼神光）
+        glossyParts.push({
+          geo: new THREE.SphereGeometry(0.0145, 8, 6),
+          matrix: m4(ex - 0.015, ey + 0.020, ez + 0.044),
+          color: '#ffffff'
+        });
+        // 次高光微点
+        glossyParts.push({
+          geo: new THREE.SphereGeometry(0.0075, 6, 5),
+          matrix: m4(ex + 0.016, ey - 0.015, ez + 0.043),
+          color: '#ffffff'
+        });
+      }
+
+      return {
+        matteGeo: mergeColoredGeometries(matteParts),
+        glossyGeo: mergeColoredGeometries(glossyParts)
+      };
+    }
+
+    /* =========================================================================
+       4. 用 260+ 只立体 3D 小恐龙构筑圣诞树主体（替代所有树叶）+ 彩灯与红宝石挂饰
+       ========================================================================= */
+    function createCartoonDinoTree() {
+      const { matteGeo, glossyGeo } = buildCartoonDinoGeometries();
+
+      // 柔和软陶哑光材质（小恐龙身体）与高光湿润材质（眼睛）
+      const matteMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.56,
+        metalness: 0.03
+      });
+      const glossyMat = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: 0.08,
+        metalness: 0.05
+      });
+
+      // 分层螺旋排布 3D 小恐龙：外层 12 层密集环绕面向四面八方 + 内层稳固衬底防透空
+      const placements = [];
+      const tiers = 12;
+
+      for (let tier = 0; tier < tiers; tier++) {
+        const h = tier / (tiers - 1); // 0 底部 -> 1 顶部
+        const y = TREE_BASE_Y + 0.15 + h * (TREE_HEIGHT - 1.05);
+        const rOuter = THREE.MathUtils.lerp(4.05, 0.42, Math.pow(h, 0.93));
+        const dinoScale = THREE.MathUtils.lerp(1.06, 0.78, h);
+
+        // 依据圆周动态计算本层小恐龙数量，肩并肩错落排布形成饱满圆锥树身
+        const circumference = Math.PI * 2 * rOuter;
+        const count = Math.max(4, Math.round(circumference / (0.94 * dinoScale)));
+        const tierPhase = tier * 0.52;
+
+        for (let i = 0; i < count; i++) {
+          const angle = tierPhase + (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.05;
+          const r = rOuter + (Math.random() - 0.5) * 0.10;
+          placements.push({
+            x: Math.cos(angle) * r,
+            y: y + (Math.random() - 0.5) * 0.08,
+            z: Math.sin(angle) * r,
+            angle,
+            scale: dinoScale * (0.94 + Math.random() * 0.12),
+            tiltX: -0.06 + (Math.random() - 0.5) * 0.08,
+            tiltZ: (Math.random() - 0.5) * 0.12,
+            phase: Math.random() * Math.PI * 2,
+            bobSpeed: 1.9 + Math.random() * 1.1,
+            birthTime: 0.78 + h * 3.45 + (i / count) * 0.28 + Math.random() * 0.12
+          });
+        }
+
+        // 在中下层内部加一圈错位衬底小恐龙，确保任意旋转角度下树体浑厚饱满不漏缝
+        if (tier <= 7) {
+          const rInner = rOuter * 0.62;
+          const innerCount = Math.max(4, Math.round((Math.PI * 2 * rInner) / (1.18 * dinoScale)));
+          for (let j = 0; j < innerCount; j++) {
+            const angle = tierPhase + 0.3 + (j / innerCount) * Math.PI * 2;
+            placements.push({
+              x: Math.cos(angle) * rInner,
+              y: y + 0.22,
+              z: Math.sin(angle) * rInner,
+              angle,
+              scale: dinoScale * 0.94,
+              tiltX: 0,
+              tiltZ: 0,
+              phase: Math.random() * Math.PI * 2,
+              bobSpeed: 1.6 + Math.random() * 0.8,
+              birthTime: 0.72 + h * 3.40 + Math.random() * 0.25
+            });
+          }
+        }
+      }
+
+      // 树尖正顶坐镇一只萌态 C 位小恐龙（稳稳托举树顶八角星）
+      placements.push({
+        x: 0,
+        y: TREE_BASE_Y + TREE_HEIGHT - 0.68,
+        z: 0,
+        angle: Math.PI * 0.5,
+        scale: 0.82,
+        tiltX: 0,
+        tiltZ: 0,
+        phase: 0,
+        bobSpeed: 2.0,
+        birthTime: 4.35
+      });
+
+      const totalDinos = placements.length;
+      const bodyInstanced = new THREE.InstancedMesh(matteGeo, matteMat, totalDinos);
+      const eyesInstanced = new THREE.InstancedMesh(glossyGeo, glossyMat, totalDinos);
+      bodyInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      eyesInstanced.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      bodyInstanced.frustumCulled = false;
+      eyesInstanced.frustumCulled = false;
+
+      // 树身核心温暖暗金衬柱（让小恐龙之间的缝隙隐约透出柔和金光而非黑洞）
+      const coreGeo = new THREE.ConeGeometry(TREE_RADIUS * 0.55, TREE_HEIGHT * 0.88, 28, 1, true);
+      const coreMat = new THREE.MeshBasicMaterial({
+        color: 0x3b2208,
+        transparent: true,
+        opacity: 0.0,
+        depthWrite: false
+      });
+      const coreCone = new THREE.Mesh(coreGeo, coreMat);
+      coreCone.position.y = TREE_BASE_Y + TREE_HEIGHT * 0.45;
+      scene.add(coreCone);
+
+      scene.add(bodyInstanced);
+      scene.add(eyesInstanced);
+
+      const dummy = new THREE.Object3D();
+      const updateDinos = (elapsed, buildTime) => {
+        coreMat.opacity = Math.min(0.45, Math.max(0, (buildTime - 1.2) / 3.0) * 0.45);
+
+        for (let i = 0; i < totalDinos; i++) {
+          const p = placements[i];
+          const g = THREE.MathUtils.clamp((buildTime - p.birthTime) / 0.72, 0, 1);
+
+          if (g <= 0.001) {
+            dummy.position.set(0, -100, 0);
+            dummy.scale.setScalar(0.0001);
+            dummy.updateMatrix();
+            bodyInstanced.setMatrixAt(i, dummy.matrix);
+            eyesInstanced.setMatrixAt(i, dummy.matrix);
+            continue;
+          }
+
+          // 从外围螺旋旋入并带 Q 弹回弹弹出（像一只只小恐龙欢快跳上圣诞树！）
+          const ease = 1 - Math.pow(1 - g, 3);
+          const bounce = g < 1 ? (ease + Math.sin(g * Math.PI) * 0.24 * (1 - g)) : 1.0;
+
+          const swirl = (1 - ease) * 1.45;
+          const curAngle = p.angle + swirl;
+          const rOrig = Math.hypot(p.x, p.z);
+          const curR = rOrig * (1 + (1 - ease) * 0.55);
+
+          // 站稳后呈现俏皮轻柔的呼吸小晃动
+          const settle = THREE.MathUtils.clamp((buildTime - p.birthTime - 0.55) / 0.5, 0, 1);
+          const bobY = Math.sin(elapsed * p.bobSpeed + p.phase) * 0.045 * settle;
+          const wiggleZ = Math.sin(elapsed * p.bobSpeed * 0.7 + p.phase) * 0.065 * settle;
+
+          dummy.position.set(
+            Math.cos(curAngle) * curR,
+            p.y - (1 - ease) * 0.85 + bobY,
+            Math.sin(curAngle) * curR
+          );
+
+          // 让每只小恐龙正面朝向圆锥外侧（+Z 对准法线方向），360° 都能看到萌萌正脸
+          const faceYaw = rOrig > 0.05 ? Math.atan2(dummy.position.x, dummy.position.z) : elapsed * 0.4;
+          dummy.rotation.set(p.tiltX, faceYaw, p.tiltZ + wiggleZ);
+          dummy.scale.setScalar(p.scale * bounce);
+          dummy.updateMatrix();
+
+          bodyInstanced.setMatrixAt(i, dummy.matrix);
+          eyesInstanced.setMatrixAt(i, dummy.matrix);
+        }
+
+        bodyInstanced.instanceMatrix.needsUpdate = true;
+        eyesInstanced.instanceMatrix.needsUpdate = true;
+      };
+
+      /* -----------------------------------------------------------------------
+         点缀在 3D 小恐龙圣诞树外围的璀璨香槟金/暖白彩灯链 + 红宝石圣诞彩球
+         ----------------------------------------------------------------------- */
+      const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+      const champagnePalette = [new THREE.Color('#ffe094'), new THREE.Color('#f5c45e'), new THREE.Color('#ffd36e')];
+      const warmWhitePalette = [new THREE.Color('#fff9ec'), new THREE.Color('#ffeed0')];
+      const rubyPalette = [new THREE.Color('#ff1744'), new THREE.Color('#e60b3b'), new THREE.Color('#ff2e58')];
+
+      const LIGHT_COUNT = 1200;
+      const lPos = new Float32Array(LIGHT_COUNT * 3);
+      const lCol = new Float32Array(LIGHT_COUNT * 3);
+      const lSize = new Float32Array(LIGHT_COUNT);
+      const lPhase = new Float32Array(LIGHT_COUNT);
+      const lSpeed = new Float32Array(LIGHT_COUNT);
+      const lBirth = new Float32Array(LIGHT_COUNT);
+
+      for (let i = 0; i < LIGHT_COUNT; i++) {
+        const strand = i % 4;
+        const t = (Math.floor(i / 4) + Math.random() * 0.7) / (LIGHT_COUNT / 4);
+        const h = Math.min(0.97, Math.pow(t, 0.86));
+        const y = TREE_BASE_Y + 0.35 + h * (TREE_HEIGHT - 0.65);
+        const r = THREE.MathUtils.lerp(4.48, 0.68, Math.pow(h, 0.92)) + (Math.random() - 0.5) * 0.16;
+        const angle = (strand / 4) * Math.PI * 2 + h * Math.PI * 2 * 5.0;
+        const droop = Math.sin(h * Math.PI * 22.0) * 0.12 * (1 - h * 0.5);
+
+        lPos[i * 3] = Math.cos(angle) * r;
+        lPos[i * 3 + 1] = y + droop;
+        lPos[i * 3 + 2] = Math.sin(angle) * r;
+
+        const c = Math.random() < 0.55 ? pick(champagnePalette) : pick(warmWhitePalette);
+        lCol[i * 3] = c.r;
+        lCol[i * 3 + 1] = c.g;
+        lCol[i * 3 + 2] = c.b;
+
+        lSize[i] = 3.2 + Math.random() * 4.4;
+        lPhase[i] = Math.random() * Math.PI * 2;
+        lSpeed[i] = 1.2 + Math.random() * 2.4;
+        lBirth[i] = 1.05 + h * 3.45 + Math.random() * 0.3;
+      }
+
+      const lightsGeo = new THREE.BufferGeometry();
+      lightsGeo.setAttribute('position', new THREE.BufferAttribute(lPos, 3));
+      lightsGeo.setAttribute('aColor', new THREE.BufferAttribute(lCol, 3));
+      lightsGeo.setAttribute('aSize', new THREE.BufferAttribute(lSize, 1));
+      lightsGeo.setAttribute('aPhase', new THREE.BufferAttribute(lPhase, 1));
+      lightsGeo.setAttribute('aSpeed', new THREE.BufferAttribute(lSpeed, 1));
+      lightsGeo.setAttribute('aBirth', new THREE.BufferAttribute(lBirth, 1));
+
+      const lightsMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uBuildTime: sharedUniforms.uBuildTime,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aPhase;
+          attribute float aSpeed;
+          attribute float aBirth;
+          uniform float uTime;
+          uniform float uBuildTime;
+          uniform float uPixelRatio;
+
+          varying vec3 vColor;
+          varying float vAlpha;
+
+          void main() {
+            float g = clamp((uBuildTime - aBirth) / 0.75, 0.0, 1.0);
+            if (g <= 0.001) {
+              vAlpha = 0.0;
+              vColor = vec3(0.0);
+              gl_PointSize = 0.0;
+              gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+              return;
+            }
+            float breathe = 0.40 + 0.60 * (0.5 + 0.5 * sin(uTime * aSpeed + aPhase));
+            vColor = aColor * (1.25 * breathe + 0.35);
+            vAlpha = (0.65 + 0.35 * breathe) * g;
+
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = clamp(aSize * (0.85 + 0.25 * breathe) * uPixelRatio * (24.0 / max(-mvPosition.z, 1.0)), 1.8, 24.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.005) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0;
+            if (r > 1.0) discard;
+            float core = exp(-r * r * 18.0);
+            float halo = exp(-r * r * 4.2) * 0.50;
+            vec3 col = mix(vColor, vec3(1.0, 0.98, 0.92), core * 0.5);
+            gl_FragColor = vec4(col, clamp((core + halo) * smoothstep(1.0, 0.74, r) * vAlpha, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const lightPoints = new THREE.Points(lightsGeo, lightsMat);
+      lightPoints.renderOrder = 3;
+      scene.add(lightPoints);
+
+      // 110 颗晶莹红宝石圣诞小彩球点缀在小恐龙外缘缝隙间
+      const RUBY_COUNT = 110;
+      const rPos = new Float32Array(RUBY_COUNT * 3);
+      const rCol = new Float32Array(RUBY_COUNT * 3);
+      const rSize = new Float32Array(RUBY_COUNT);
+      const rPhase = new Float32Array(RUBY_COUNT);
+      const rBirth = new Float32Array(RUBY_COUNT);
+
+      for (let i = 0; i < RUBY_COUNT; i++) {
+        const u = (i + 0.35 + Math.random() * 0.3) / RUBY_COUNT;
+        const h = 0.05 + (1.0 - Math.pow(1.0 - u, 0.65)) * 0.86;
+        const y = TREE_BASE_Y + 0.35 + h * (TREE_HEIGHT - 0.8);
+        const r = THREE.MathUtils.lerp(4.42, 0.72, Math.pow(h, 0.92));
+        const angle = i * 2.3999632;
+        const c = pick(rubyPalette);
+
+        rPos[i * 3] = Math.cos(angle) * r;
+        rPos[i * 3 + 1] = y;
+        rPos[i * 3 + 2] = Math.sin(angle) * r;
+        rCol[i * 3] = c.r;
+        rCol[i * 3 + 1] = c.g;
+        rCol[i * 3 + 2] = c.b;
+        rSize[i] = 8.0 + Math.random() * 4.5;
+        rPhase[i] = Math.random() * Math.PI * 2;
+        rBirth[i] = 1.35 + h * 3.35 + Math.random() * 0.25;
+      }
+
+      const rubyGeo = new THREE.BufferGeometry();
+      rubyGeo.setAttribute('position', new THREE.BufferAttribute(rPos, 3));
+      rubyGeo.setAttribute('aColor', new THREE.BufferAttribute(rCol, 3));
+      rubyGeo.setAttribute('aSize', new THREE.BufferAttribute(rSize, 1));
+      rubyGeo.setAttribute('aPhase', new THREE.BufferAttribute(rPhase, 1));
+      rubyGeo.setAttribute('aBirth', new THREE.BufferAttribute(rBirth, 1));
+
+      const rubyMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uBuildTime: sharedUniforms.uBuildTime,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor;
+          attribute float aSize;
+          attribute float aPhase;
+          attribute float aBirth;
+          uniform float uTime;
+          uniform float uBuildTime;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vPulse;
+          varying float vAlpha;
+
+          void main() {
+            float g = clamp((uBuildTime - aBirth) / 0.6, 0.0, 1.0);
+            if (g <= 0.001) {
+              vAlpha = 0.0; vColor = vec3(0.0); vPulse = 0.0;
+              gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+            }
+            float pop = 1.0 - pow(1.0 - g, 3.0) + sin(g * 3.14159265) * 0.2 * (1.0 - g);
+            vColor = aColor;
+            vPulse = 0.80 + 0.20 * sin(uTime * 1.7 + aPhase);
+            vAlpha = smoothstep(0.0, 0.25, g);
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = clamp(aSize * pop * uPixelRatio * (24.0 / max(-mvPosition.z, 1.0)), 4.0, 24.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vPulse;
+          varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.005) discard;
+            vec2 uv = (gl_PointCoord - 0.5) * 2.0;
+            float r = length(uv);
+            if (r > 1.0) discard;
+            float sphereMask = smoothstep(0.66, 0.48, r);
+            float halo = exp(-r * r * 3.6) * 0.45 * smoothstep(1.0, 0.62, r);
+            float spec = exp(-dot(uv - vec2(-0.18, -0.20), uv - vec2(-0.18, -0.20)) * 42.0);
+            vec3 col = mix(vColor * 0.42, vColor * (1.08 * vPulse), exp(-r * r * 6.0) * 0.85 + 0.15) + vec3(1.0, 0.88, 0.90) * spec * 1.25;
+            gl_FragColor = vec4(col, clamp((sphereMask * 0.95 + halo) * vAlpha, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.NormalBlending
+      });
+
+      const rubyPoints = new THREE.Points(rubyGeo, rubyMat);
+      rubyPoints.renderOrder = 4;
+      scene.add(rubyPoints);
+
+      return { updateDinos };
+    }
+
+    /* =========================================================================
+       5. 圣诞树生长上升金环波
+       ========================================================================= */
+    function createGenesisWaveRing() {
+      const geo = new THREE.RingGeometry(0.1, 1.0, 72);
+      geo.rotateX(-Math.PI / 2);
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uOpacity: { value: 0.0 }
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vPos;
+          void main() {
+            vPos = position.xz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uOpacity;
+          varying vec2 vPos;
+          void main() {
+            if (uOpacity <= 0.005) discard;
+            float r = length(vPos);
+            float angle = atan(vPos.y, vPos.x);
+            float ring = exp(-pow((r - 0.86) * 14.0, 2.0));
+            float innerMist = exp(-pow((r - 0.68) * 4.5, 2.0)) * 0.32;
+            float shimmer = 0.72 + 0.28 * sin(angle * 8.0 - uTime * 5.0);
+            vec3 col = mix(vec3(1.0, 0.64, 0.16), vec3(1.0, 0.95, 0.78), ring);
+            gl_FragColor = vec4(col * 1.45, clamp((ring + innerMist) * shimmer * uOpacity, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        blending: THREE.AdditiveBlending
+      });
+
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.visible = false;
+      mesh.renderOrder = 7;
+      scene.add(mesh);
+
+      return {
+        update: (buildTime) => {
+          const p = (buildTime - 0.75) / 3.9;
+          if (p <= 0 || p >= 1) {
+            mesh.visible = false;
+            mat.uniforms.uOpacity.value = 0;
+            return;
+          }
+          mesh.visible = true;
+          const h = THREE.MathUtils.clamp(p, 0, 1);
+          mesh.position.y = TREE_BASE_Y + h * TREE_HEIGHT;
+          const r = THREE.MathUtils.lerp(5.1, 1.1, Math.pow(h, 0.90));
+          mesh.scale.set(r, 1, r);
+          mat.uniforms.uOpacity.value = Math.pow(Math.sin(h * Math.PI), 0.65) * 0.80;
+        }
+      };
+    }
+
+    /* =========================================================================
+       6. 双螺旋半透明金色流光粒子丝带（优雅环绕于 3D 小恐龙树身外廓）
+       ========================================================================= */
+    function createDualGoldenRibbons() {
+      const ribbonGroup = new THREE.Group();
+      const TURNS = 4.25;
+      const RIBBON_Y0 = TREE_BASE_Y + 0.15;
+      const RIBBON_H = TREE_HEIGHT - 0.2;
+      const segments = 260;
+
+      for (let k = 0; k < 2; k++) {
+        const phaseOffset = k * Math.PI;
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        for (let i = 0; i <= segments; i++) {
+          const t = i / segments;
+          const y = RIBBON_Y0 + t * RIBBON_H;
+          const r = THREE.MathUtils.lerp(4.85, 0.95, Math.pow(t, 0.90));
+          const angle = phaseOffset + t * Math.PI * 2 * TURNS;
+
+          const cx = Math.cos(angle) * r;
+          const cz = Math.sin(angle) * r;
+
+          const halfW = THREE.MathUtils.lerp(0.20, 0.055, t);
+          const tiltOut = halfW * 0.30;
+          const nx = Math.cos(angle) * tiltOut;
+          const nz = Math.sin(angle) * tiltOut;
+
+          positions.push(cx - nx, y - halfW, cz - nz);
+          positions.push(cx + nx, y + halfW, cz + nz);
+
+          uvs.push(t, 0);
+          uvs.push(t, 1);
+
+          if (i < segments) {
+            const base = i * 2;
+            indices.push(base, base + 1, base + 2);
+            indices.push(base + 1, base + 3, base + 2);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+
+        const mat = new THREE.ShaderMaterial({
+          uniforms: {
+            uTime: sharedUniforms.uTime,
+            uRibbonGrow: sharedUniforms.uRibbonGrow,
+            uOffset: { value: k * 0.5 }
+          },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uTime;
+            uniform float uRibbonGrow;
+            uniform float uOffset;
+            varying vec2 vUv;
+
+            void main() {
+              if (uRibbonGrow <= 0.002 || vUv.x > uRibbonGrow + 0.02) discard;
+
+              float growMask = smoothstep(uRibbonGrow + 0.015, uRibbonGrow - 0.045, vUv.x);
+              float leadSpark = exp(-pow((vUv.x - uRibbonGrow) * 26.0, 2.0)) * smoothstep(1.0, 0.92, uRibbonGrow) * smoothstep(0.0, 0.06, uRibbonGrow);
+
+              float across = sin(vUv.y * 3.14159265);
+              float silkCore = pow(across, 2.4);
+              float edgeGlow = pow(across, 0.85) * 0.30;
+
+              float endFade = smoothstep(0.0, 0.08, vUv.x) * smoothstep(1.0, 0.88, vUv.x);
+              float flow1 = 0.55 + 0.45 * sin((vUv.x * 16.0 - uTime * 2.1) + uOffset * 6.28);
+              float flow2 = pow(0.5 + 0.5 * sin((vUv.x * 6.5 - uTime * 1.1) - vUv.y * 2.0 + uOffset * 3.14), 3.0);
+
+              vec3 goldBase = vec3(0.95, 0.56, 0.12);
+              vec3 warmHighlight = vec3(1.0, 0.90, 0.58);
+              vec3 col = mix(goldBase, warmHighlight, clamp(silkCore * 0.55 + flow2 * 0.45 + leadSpark, 0.0, 1.0));
+
+              float alpha = ((silkCore * 0.26 + edgeGlow * 0.13 + flow2 * silkCore * 0.24) * endFade * flow1 + leadSpark * silkCore * 0.85) * growMask;
+              gl_FragColor = vec4(col * (1.08 + leadSpark * 0.9), clamp(alpha, 0.0, 1.0));
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          blending: THREE.AdditiveBlending
+        });
+
+        const ribbonMesh = new THREE.Mesh(geo, mat);
+        ribbonMesh.renderOrder = 5;
+        ribbonGroup.add(ribbonMesh);
+      }
+
+      // 1600 颗细密流动金砂粒子
+      const pCount = 1600;
+      const pPos = new Float32Array(pCount * 3);
+      const aRibbonId = new Float32Array(pCount);
+      const aSeedT = new Float32Array(pCount);
+      const aSpread = new Float32Array(pCount * 3);
+      const aSize = new Float32Array(pCount);
+      const aPhase = new Float32Array(pCount);
+
+      for (let i = 0; i < pCount; i++) {
+        aRibbonId[i] = i % 2;
+        aSeedT[i] = Math.random();
+        const sb = (Math.random() - 0.5) + (Math.random() - 0.5);
+        aSpread[i * 3] = sb * 0.16;
+        aSpread[i * 3 + 1] = sb * 0.20;
+        aSpread[i * 3 + 2] = (Math.random() - 0.5) * 0.12;
+        aSize[i] = 2.0 + Math.random() * 3.6;
+        aPhase[i] = Math.random() * Math.PI * 2;
+      }
+
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+      pGeo.setAttribute('aRibbonId', new THREE.BufferAttribute(aRibbonId, 1));
+      pGeo.setAttribute('aSeedT', new THREE.BufferAttribute(aSeedT, 1));
+      pGeo.setAttribute('aSpread', new THREE.BufferAttribute(aSpread, 3));
+      pGeo.setAttribute('aSize', new THREE.BufferAttribute(aSize, 1));
+      pGeo.setAttribute('aPhase', new THREE.BufferAttribute(aPhase, 1));
+      pGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6.2, 0), 12);
+
+      const pMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uRibbonGrow: sharedUniforms.uRibbonGrow,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute float aRibbonId;
+          attribute float aSeedT;
+          attribute vec3 aSpread;
+          attribute float aSize;
+          attribute float aPhase;
+          uniform float uTime;
+          uniform float uRibbonGrow;
+          uniform float uPixelRatio;
+          varying vec3 vColor;
+          varying float vAlpha;
+
+          void main() {
+            float t = fract(aSeedT + uTime * 0.046);
+            if (uRibbonGrow <= 0.002 || t > uRibbonGrow + 0.02) {
+              vAlpha = 0.0; vColor = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+            }
+            float growMask = smoothstep(uRibbonGrow + 0.015, uRibbonGrow - 0.055, t);
+            float y = 0.60 + t * 11.5;
+            float rBase = mix(4.85, 0.95, pow(t, 0.90));
+            float angle = aRibbonId * 3.14159265 + t * 6.2831853 * 4.25 + aSpread.z;
+            float widthTaper = mix(1.0, 0.30, t);
+            float r = rBase + (aSpread.x + sin(uTime * 1.8 + aPhase + t * 14.0) * 0.038) * widthTaper;
+
+            vec3 pos = vec3(cos(angle) * r, y + aSpread.y * widthTaper, sin(angle) * r);
+            float endFade = smoothstep(0.0, 0.075, t) * smoothstep(1.0, 0.88, t);
+            float sparkle = 0.52 + 0.48 * sin(uTime * 3.2 + aPhase);
+            vColor = mix(vec3(0.98, 0.62, 0.16), vec3(1.0, 0.92, 0.66), sparkle * 0.48) * (1.15 * (0.78 + 0.34 * sin(t * 20.0 - uTime * 3.4)));
+            vAlpha = endFade * (0.50 + 0.50 * sparkle) * growMask;
+
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (24.0 / max(-mvPosition.z, 1.0)), 1.6, 22.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor;
+          varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.005) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0;
+            if (r > 1.0) discard;
+            gl_FragColor = vec4(vColor, clamp((exp(-r * r * 15.0) + exp(-r * r * 3.8) * 0.52) * smoothstep(1.0, 0.72, r) * vAlpha, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const rp = new THREE.Points(pGeo, pMat);
+      rp.frustumCulled = false;
+      rp.renderOrder = 6;
+      ribbonGroup.add(rp);
+
+      scene.add(ribbonGroup);
+    }
+
+    /* =========================================================================
+       7. 树顶 3D 立体八角星
+       ========================================================================= */
+    function createTreeTopOctagramStar() {
+      const starGroup = new THREE.Group();
+      starGroup.position.set(0, STAR_Y, 0);
+      starGroup.visible = false;
+
+      const ringVerts = [];
+      for (let i = 0; i < 16; i++) {
+        const angle = (i / 16) * Math.PI * 2 + Math.PI / 2;
+        const rad = i % 4 === 0 ? (i === 0 ? 1.15 : 0.96) : (i % 2 === 0 ? 0.70 : 0.25);
+        ringVerts.push(new THREE.Vector3(Math.cos(angle) * rad, Math.sin(angle) * rad, 0));
+      }
+
+      const frontApex = new THREE.Vector3(0, 0, 0.36);
+      const backApex = new THREE.Vector3(0, 0, -0.36);
+      const meshPositions = [];
+      const meshNormals = [];
+
+      const pushTri = (a, b, c) => {
+        meshPositions.push(a.x, a.y, a.z, b.x, b.y, b.z, c.x, c.y, c.z);
+        const n = new THREE.Vector3().subVectors(b, a).cross(new THREE.Vector3().subVectors(c, a)).normalize();
+        meshNormals.push(n.x, n.y, n.z, n.x, n.y, n.z, n.x, n.y, n.z);
+      };
+      for (let i = 0; i < 16; i++) {
+        pushTri(frontApex, ringVerts[i], ringVerts[(i + 1) % 16]);
+        pushTri(backApex, ringVerts[(i + 1) % 16], ringVerts[i]);
+      }
+
+      const starMeshGeo = new THREE.BufferGeometry();
+      starMeshGeo.setAttribute('position', new THREE.Float32BufferAttribute(meshPositions, 3));
+      starMeshGeo.setAttribute('normal', new THREE.Float32BufferAttribute(meshNormals, 3));
+
+      const starMeshMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime },
+        vertexShader: /* glsl */ `
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          varying float vDist;
+          void main() {
+            vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+            vNormal = normalize(normalMatrix * normal);
+            vViewDir = normalize(-mvPos.xyz);
+            vDist = length(position);
+            gl_Position = projectionMatrix * mvPos;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying vec3 vNormal;
+          varying vec3 vViewDir;
+          varying float vDist;
+          void main() {
+            vec3 N = normalize(vNormal), V = normalize(vViewDir), L = normalize(vec3(0.45, 0.72, 0.55));
+            float facetLight = 0.45 + 0.55 * abs(dot(N, L));
+            float rim = pow(1.0 - abs(dot(N, V)), 1.9);
+            float pulse = 0.88 + 0.20 * sin(uTime * 2.0) + 0.06 * sin(uTime * 4.5);
+            vec3 col = mix(vec3(0.76, 0.38, 0.06), vec3(1.0, 0.70, 0.18), facetLight);
+            col = mix(col, vec3(1.0, 0.95, 0.74), rim * 0.55 + smoothstep(0.6, 1.15, vDist) * 0.35);
+            gl_FragColor = vec4(col * (1.28 * pulse), 0.94);
+          }
+        `,
+        transparent: true,
+        depthWrite: true,
+        side: THREE.DoubleSide,
+        blending: THREE.NormalBlending
+      });
+
+      starGroup.add(new THREE.Mesh(starMeshGeo, starMeshMat));
+      const crossStar = new THREE.Mesh(starMeshGeo, starMeshMat);
+      crossStar.rotation.y = Math.PI / 2;
+      crossStar.scale.set(0.72, 0.96, 0.72);
+      starGroup.add(crossStar);
+
+      // 暖金粒子勾勒八角星棱脊
+      const starPPos = [], starPCol = [], starPSize = [], starPPhase = [];
+      const goldCore = new THREE.Color('#fff8e0'), goldBright = new THREE.Color('#ffd369'), goldDeep = new THREE.Color('#f5a631');
+      const addP = (x, y, z, c, s) => {
+        starPPos.push(x, y, z); starPCol.push(c.r, c.g, c.b); starPSize.push(s); starPPhase.push(Math.random() * Math.PI * 2);
+      };
+      for (let i = 0; i < 16; i++) {
+        const a = ringVerts[i], b = ringVerts[(i + 1) % 16], isTip = i % 2 === 0;
+        for (let s = 0; s < 10; s++) {
+          const f = s / 10;
+          addP(THREE.MathUtils.lerp(a.x, b.x, f), THREE.MathUtils.lerp(a.y, b.y, f), (Math.random() - 0.5) * 0.04, Math.random() < 0.4 ? goldCore : goldBright, 2.4 + Math.random() * 2.8);
+        }
+        const steps = isTip ? 10 : 5;
+        for (let s = 1; s <= steps; s++) {
+          const f = s / steps, c = f > 0.78 ? goldCore : (Math.random() < 0.55 ? goldBright : goldDeep);
+          addP(THREE.MathUtils.lerp(frontApex.x, a.x, f), THREE.MathUtils.lerp(frontApex.y, a.y, f), THREE.MathUtils.lerp(frontApex.z, a.z, f), c, 2.2 + Math.random() * 3.0);
+          addP(THREE.MathUtils.lerp(backApex.x, a.x, f), THREE.MathUtils.lerp(backApex.y, a.y, f), THREE.MathUtils.lerp(backApex.z, a.z, f), c, 2.2 + Math.random() * 3.0);
+        }
+      }
+
+      const starPGeo = new THREE.BufferGeometry();
+      starPGeo.setAttribute('position', new THREE.Float32BufferAttribute(starPPos, 3));
+      starPGeo.setAttribute('aColor', new THREE.Float32BufferAttribute(starPCol, 3));
+      starPGeo.setAttribute('aSize', new THREE.Float32BufferAttribute(starPSize, 1));
+      starPGeo.setAttribute('aPhase', new THREE.Float32BufferAttribute(starPPhase, 1));
+
+      const starPMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uPixelRatio: sharedUniforms.uPixelRatio },
+        vertexShader: /* glsl */ `
+          attribute vec3 aColor; attribute float aSize; attribute float aPhase;
+          uniform float uTime; uniform float uPixelRatio;
+          varying vec3 vColor; varying float vIntensity;
+          void main() {
+            vColor = aColor;
+            vIntensity = 1.25 * (0.80 + 0.25 * sin(uTime * 2.0)) * (0.60 + 0.40 * sin(uTime * 4.4 + aPhase));
+            vec4 mvPosition = modelViewMatrix * vec4(position, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (24.0 / max(-mvPosition.z, 1.0)), 1.8, 18.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor; varying float vIntensity;
+          void main() {
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vColor * vIntensity, clamp((exp(-r * r * 18.0) + exp(-r * r * 4.5) * 0.45) * smoothstep(1.0, 0.72, r), 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      starGroup.add(new THREE.Points(starPGeo, starPMat));
+
+      const haloMat = new THREE.ShaderMaterial({
+        uniforms: { uTime: sharedUniforms.uTime, uStarAlpha: { value: 0.0 } },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          void main() {
+            vUv = uv;
+            vec4 mvCenter = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+            mvCenter.xy += position.xy;
+            gl_Position = projectionMatrix * mvCenter;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime; uniform float uStarAlpha; varying vec2 vUv;
+          void main() {
+            if (uStarAlpha <= 0.005) discard;
+            vec2 p = (vUv - 0.5) * 2.0; float r = length(p); if (r > 1.0) discard;
+            float pulse = 0.78 + 0.26 * sin(uTime * 2.0) + 0.06 * sin(uTime * 4.8);
+            float glow = exp(-r * r * 5.2) * 0.34 + exp(-r * r * 2.2) * 0.14;
+            float a = atan(p.y, p.x);
+            float rays = pow(abs(cos(a * 2.0)), 44.0) * exp(-r * 3.2) * 0.56 + pow(abs(cos((a + 0.785398) * 2.0)), 52.0) * exp(-r * 4.4) * 0.36;
+            float lum = (glow + rays) * smoothstep(1.0, 0.55, r) * pulse * uStarAlpha;
+            gl_FragColor = vec4(mix(vec3(1.0, 0.58, 0.12), vec3(1.0, 0.92, 0.66), exp(-r * 3.0)) * 1.15, clamp(lum, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const haloPlane = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 4.2), haloMat);
+      haloPlane.frustumCulled = false;
+      starGroup.add(haloPlane);
+
+      scene.add(starGroup);
+      return { group: starGroup, haloMat };
+    }
+
+    /* =========================================================================
+       8. 树底星尘光阵与空间落地光环
+       ========================================================================= */
+    function createGroundStardustArray() {
+      const groundGroup = new THREE.Group();
+
+      const discGeo = new THREE.CircleGeometry(9.6, 96);
+      discGeo.rotateX(-Math.PI / 2);
+
+      const discMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uGroundBuild: sharedUniforms.uGroundBuild
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vPos;
+          void main() {
+            vPos = position.xz;
+            gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform float uGroundBuild;
+          varying vec2 vPos;
+
+          void main() {
+            if (uGroundBuild <= 0.002) discard;
+            float r = length(vPos);
+            float maxR = uGroundBuild * 9.8;
+            if (r > maxR + 0.4) discard;
+
+            float angle = atan(vPos.y, vPos.x);
+            float reveal = smoothstep(maxR + 0.35, maxR - 1.1, r);
+            float expandWave = exp(-pow((r - maxR * 0.88) * 3.4, 2.0)) * smoothstep(1.0, 0.78, uGroundBuild) * smoothstep(0.0, 0.15, uGroundBuild);
+
+            float centerPool = exp(-r * r * 0.10) * 0.22;
+            float ring1 = exp(-pow((r - 4.95) * 3.4, 2.0)) * (0.28 + 0.10 * sin(angle * 6.0 - uTime * 0.7));
+            float ring2 = exp(-pow((r - 5.90) * 4.8, 2.0)) * (0.17 + 0.07 * sin(angle * 12.0 + uTime * 0.55));
+            float ring3 = exp(-pow((r - 7.05) * 3.4, 2.0)) * (0.10 + 0.04 * sin(angle * 8.0 - uTime * 0.35));
+
+            float outerFade = smoothstep(9.5, 6.2, r);
+            float lum = ((centerPool + ring1 + ring2 + ring3) * outerFade * (0.88 + 0.12 * sin(uTime * 1.15)) * reveal) + expandWave * 0.48 * outerFade;
+            vec3 col = mix(vec3(0.95, 0.60, 0.18), vec3(0.35, 0.62, 1.0), smoothstep(4.8, 7.6, r) * 0.32);
+            col = mix(col, vec3(1.0, 0.92, 0.68), expandWave * 0.6);
+
+            gl_FragColor = vec4(col * 0.92, clamp(lum, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const groundDisc = new THREE.Mesh(discGeo, discMat);
+      groundDisc.position.y = 0.01;
+      groundGroup.add(groundDisc);
+
+      // 树底公转星尘（1050 颗）
+      const count = 1050;
+      const positions = new Float32Array(count * 3);
+      const aOrbit = new Float32Array(count * 3);
+      const aSize = new Float32Array(count);
+      const aPhase = new Float32Array(count);
+      const aColor = new Float32Array(count * 3);
+
+      const cGold = new THREE.Color('#f7d07a');
+      const cWarm = new THREE.Color('#fff2d6');
+      const cIce = new THREE.Color('#a4cbff');
+
+      for (let i = 0; i < count; i++) {
+        const band = Math.random();
+        const rad = band < 0.46 ? 4.95 + (Math.random() - 0.5) * 1.1 : (band < 0.78 ? 5.95 + (Math.random() - 0.5) * 1.25 : 1.4 + Math.random() * 6.3);
+        const baseAngle = Math.random() * Math.PI * 2;
+        const speed = (band < 0.5 ? 1 : -0.65) * (0.045 + 0.13 / Math.max(rad, 1.5));
+
+        positions[i * 3] = Math.cos(baseAngle) * rad;
+        positions[i * 3 + 1] = 0.02 + Math.random() * 0.16;
+        positions[i * 3 + 2] = Math.sin(baseAngle) * rad;
+        aOrbit[i * 3] = rad;
+        aOrbit[i * 3 + 1] = baseAngle;
+        aOrbit[i * 3 + 2] = speed;
+        aSize[i] = 2.0 + Math.random() * 3.4;
+        aPhase[i] = Math.random() * Math.PI * 2;
+
+        const c = Math.random() < 0.62 ? cGold : (Math.random() < 0.72 ? cWarm : cIce);
+        aColor[i * 3] = c.r;
+        aColor[i * 3 + 1] = c.g;
+        aColor[i * 3 + 2] = c.b;
+      }
+
+      const ringPGeo = new THREE.BufferGeometry();
+      ringPGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      ringPGeo.setAttribute('aOrbit', new THREE.BufferAttribute(aOrbit, 3));
+      ringPGeo.setAttribute('aSize', new THREE.BufferAttribute(aSize, 1));
+      ringPGeo.setAttribute('aPhase', new THREE.BufferAttribute(aPhase, 1));
+      ringPGeo.setAttribute('aColor', new THREE.BufferAttribute(aColor, 3));
+      ringPGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0, 0), 9.8);
+
+      const ringPMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uGroundBuild: sharedUniforms.uGroundBuild,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec3 aOrbit; attribute float aSize; attribute float aPhase; attribute vec3 aColor;
+          uniform float uTime; uniform float uGroundBuild; uniform float uPixelRatio;
+          varying vec3 vColor; varying float vAlpha;
+
+          void main() {
+            float radTarget = aOrbit.x;
+            float reveal = clamp((uGroundBuild * 9.6 - radTarget * 0.82) / 1.4, 0.0, 1.0);
+            if (reveal <= 0.002) {
+              vAlpha = 0.0; vColor = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+            }
+            float ease = 1.0 - pow(1.0 - reveal, 3.0);
+            float rad = radTarget * mix(0.28, 1.0, ease);
+            float angle = aOrbit.y + uTime * aOrbit.z + (1.0 - ease) * 0.9;
+            vec3 pos = vec3(cos(angle) * rad, position.y + sin(uTime * 1.2 + aPhase) * 0.035, sin(angle) * rad);
+            vColor = aColor * 0.95;
+            vAlpha = (0.42 + 0.58 * sin(uTime * 2.1 + aPhase)) * smoothstep(8.2, 5.2, radTarget) * 0.78 * ease;
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (22.0 / max(-mvPosition.z, 1.0)), 1.5, 18.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor; varying float vAlpha;
+          void main() {
+            if (vAlpha <= 0.004) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            gl_FragColor = vec4(vColor, exp(-r * r * 6.0) * smoothstep(1.0, 0.65, r) * vAlpha);
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const rp = new THREE.Points(ringPGeo, ringPMat);
+      rp.frustumCulled = false;
+      groundGroup.add(rp);
+
+      scene.add(groundGroup);
+    }
+
+    /* =========================================================================
+       9. 树周稀疏上升金色星尘萤火虫
+       ========================================================================= */
+    function createRisingFireflies() {
+      const count = 180;
+      const positions = new Float32Array(count * 3);
+      const aParams = new Float32Array(count * 4);
+      const aSize = new Float32Array(count);
+      const aPhase = new Float32Array(count);
+
+      for (let i = 0; i < count; i++) {
+        aParams[i * 4] = 2.6 + Math.random() * 6.6;
+        aParams[i * 4 + 1] = Math.random() * Math.PI * 2;
+        aParams[i * 4 + 2] = Math.random();
+        aParams[i * 4 + 3] = 0.020 + Math.random() * 0.032;
+        aSize[i] = 3.2 + Math.random() * 4.4;
+        aPhase[i] = Math.random() * Math.PI * 2;
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aParams', new THREE.BufferAttribute(aParams, 4));
+      geo.setAttribute('aSize', new THREE.BufferAttribute(aSize, 1));
+      geo.setAttribute('aPhase', new THREE.BufferAttribute(aPhase, 1));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 7, 0), 14);
+
+      const mat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uGroundBuild: sharedUniforms.uGroundBuild,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec4 aParams; attribute float aSize; attribute float aPhase;
+          uniform float uTime; uniform float uGroundBuild; uniform float uPixelRatio;
+          varying float vAlpha; varying float vWarmth;
+          void main() {
+            float prog = fract(aParams.z + uTime * aParams.w);
+            float rad = aParams.x * (0.90 + 0.30 * prog) + sin(uTime * 0.8 + aPhase) * 0.42;
+            float angle = aParams.y + uTime * 0.16 + sin(uTime * 0.55 + aPhase) * 0.45;
+            vec3 pos = vec3(cos(angle) * rad, 0.4 + prog * 14.6, sin(angle) * rad);
+            vAlpha = smoothstep(0.0, 0.16, prog) * smoothstep(1.0, 0.62, prog) * (0.35 + 0.65 * (0.5 + 0.5 * sin(uTime * 3.4 + aPhase))) * 0.90 * smoothstep(0.15, 0.95, uGroundBuild);
+            vWarmth = 0.5 + 0.5 * sin(aPhase + uTime * 1.2);
+            vec4 mvPosition = modelViewMatrix * vec4(pos, 1.0);
+            gl_PointSize = clamp(aSize * uPixelRatio * (24.0 / max(-mvPosition.z, 1.0)), 1.8, 24.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying float vAlpha; varying float vWarmth;
+          void main() {
+            if (vAlpha <= 0.005) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            float core = exp(-r * r * 14.0);
+            vec3 col = mix(vec3(1.0, 0.62, 0.14), vec3(1.0, 0.94, 0.66), vWarmth * 0.45 + core * 0.55);
+            gl_FragColor = vec4(col * 1.22, clamp((core + exp(-r * r * 3.2) * 0.55) * smoothstep(1.0, 0.72, r) * vAlpha, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const fireflies = new THREE.Points(geo, mat);
+      fireflies.frustumCulled = false;
+      scene.add(fireflies);
+    }
+
+    /* =========================================================================
+       10. 点击交互：纯净金色许愿星光粒子迸发（圆形星尘烟花，无爱心）
+       ========================================================================= */
+    function createGoldenStarlightBurstSystem() {
+      const SLOTS = 6;
+      const PER_BURST = 180;
+      const TOTAL = SLOTS * PER_BURST;
+
+      const positions = new Float32Array(TOTAL * 3);
+      const aBurstIdx = new Float32Array(TOTAL);
+      const aVelocity = new Float32Array(TOTAL * 3);
+      const aColor = new Float32Array(TOTAL * 3);
+      const aMeta = new Float32Array(TOTAL * 3);
+
+      const palette = [
+        new THREE.Color('#fff9e6'),
+        new THREE.Color('#ffd873'),
+        new THREE.Color('#ffbe55'),
+        new THREE.Color('#c8e8ff')
+      ];
+
+      for (let s = 0; s < SLOTS; s++) {
+        for (let j = 0; j < PER_BURST; j++) {
+          const idx = s * PER_BURST + j;
+          aBurstIdx[idx] = s;
+
+          const theta = Math.random() * Math.PI * 2;
+          const phi = Math.acos(2 * Math.random() - 1);
+          const speed = (j < 35 ? 0.4 : 0.75) + Math.pow(Math.random(), 0.78) * 1.45;
+          aVelocity[idx * 3] = Math.sin(phi) * Math.cos(theta) * speed;
+          aVelocity[idx * 3 + 1] = Math.cos(phi) * speed * 0.92 + 0.16;
+          aVelocity[idx * 3 + 2] = Math.sin(phi) * Math.sin(theta) * speed;
+
+          const c = palette[Math.floor(Math.random() * palette.length)];
+          aColor[idx * 3] = c.r;
+          aColor[idx * 3 + 1] = c.g;
+          aColor[idx * 3 + 2] = c.b;
+
+          aMeta[idx * 3] = 3.8 + Math.random() * 5.6;
+          aMeta[idx * 3 + 1] = (Math.random() - 0.5) * 1.4;
+          aMeta[idx * 3 + 2] = Math.random() * Math.PI * 2;
+        }
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('aBurstIdx', new THREE.BufferAttribute(aBurstIdx, 1));
+      geo.setAttribute('aVelocity', new THREE.BufferAttribute(aVelocity, 3));
+      geo.setAttribute('aColor', new THREE.BufferAttribute(aColor, 3));
+      geo.setAttribute('aMeta', new THREE.BufferAttribute(aMeta, 3));
+      geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 6, 0), 32);
+
+      const origins = Array.from({ length: SLOTS }, () => new THREE.Vector3(0, -100, 0));
+      const startTimes = new Array(SLOTS).fill(-999);
+
+      const burstMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: sharedUniforms.uTime,
+          uPixelRatio: sharedUniforms.uPixelRatio,
+          uOrigins: { value: origins },
+          uStartTimes: { value: startTimes }
+        },
+        vertexShader: /* glsl */ `
+          attribute float aBurstIdx; attribute vec3 aVelocity; attribute vec3 aColor; attribute vec3 aMeta;
+          uniform float uTime; uniform float uPixelRatio;
+          uniform vec3 uOrigins[6]; uniform float uStartTimes[6];
+          varying vec3 vColor; varying float vAlpha;
+
+          void getSlot(int idx, out vec3 orig, out float t0) {
+            if (idx == 0) { orig = uOrigins[0]; t0 = uStartTimes[0]; }
+            else if (idx == 1) { orig = uOrigins[1]; t0 = uStartTimes[1]; }
+            else if (idx == 2) { orig = uOrigins[2]; t0 = uStartTimes[2]; }
+            else if (idx == 3) { orig = uOrigins[3]; t0 = uStartTimes[3]; }
+            else if (idx == 4) { orig = uOrigins[4]; t0 = uStartTimes[4]; }
+            else { orig = uOrigins[5]; t0 = uStartTimes[5]; }
+          }
+
+          void main() {
+            vec3 origin; float t0;
+            getSlot(int(aBurstIdx + 0.5), origin, t0);
+            float age = uTime - t0, duration = 3.0;
+            if (age < 0.0 || age > duration) {
+              vAlpha = 0.0; vColor = vec3(0.0); gl_PointSize = 0.0; gl_Position = vec4(2.0, 2.0, 2.0, 1.0); return;
+            }
+            float p = age / duration;
+            vec3 offset = aVelocity * ((1.0 - exp(-age * 2.6)) * 2.55);
+            float rot = age * aMeta.y * 0.65, c = cos(rot), s = sin(rot);
+            offset.xz = mat2(c, -s, s, c) * offset.xz;
+            offset.y += age * 0.42 + age * age * 0.14;
+            vColor = aColor * (1.40 + 0.50 * (1.0 - p));
+            vAlpha = smoothstep(0.0, 0.07, p) * pow(1.0 - p, 1.75) * (0.58 + 0.42 * sin(uTime * 11.0 + aMeta.z));
+            vec4 mvPosition = modelViewMatrix * vec4(origin + offset, 1.0);
+            gl_PointSize = clamp(aMeta.x * mix(1.18, 0.36, p) * uPixelRatio * (25.0 / max(-mvPosition.z, 1.0)), 1.5, 34.0);
+            gl_Position = projectionMatrix * mvPosition;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          varying vec3 vColor; varying float vAlpha;
+          void main() {
+            if (vAlpha < 0.008) discard;
+            float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
+            float core = exp(-r * r * 16.0);
+            vec3 col = mix(vColor, vec3(1.0, 0.98, 0.92), core * 0.52);
+            gl_FragColor = vec4(col, clamp((core + exp(-r * r * 3.6) * 0.62) * smoothstep(1.0, 0.72, r) * vAlpha, 0.0, 1.0));
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const burstPoints = new THREE.Points(geo, burstMat);
+      burstPoints.frustumCulled = false;
+      burstPoints.renderOrder = 9;
+      scene.add(burstPoints);
+
+      const flareGeo = new THREE.PlaneGeometry(4.4, 4.4);
+      const flares = [];
+      for (let s = 0; s < SLOTS; s++) {
+        const fMat = new THREE.ShaderMaterial({
+          uniforms: { uProgress: { value: 1.0 } },
+          vertexShader: /* glsl */ `
+            varying vec2 vUv;
+            void main() {
+              vUv = uv;
+              vec4 mv = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0);
+              mv.xy += position.xy;
+              gl_Position = projectionMatrix * mv;
+            }
+          `,
+          fragmentShader: /* glsl */ `
+            uniform float uProgress; varying vec2 vUv;
+            void main() {
+              if (uProgress >= 1.0) discard;
+              vec2 p = (vUv - 0.5) * 2.0; float r = length(p); if (r > 1.0) discard;
+              float ring = exp(-pow((r - mix(0.06, 0.90, pow(uProgress, 0.62))) * 11.0, 2.0)) * 0.48;
+              float flash = exp(-r * r * 9.5) * pow(1.0 - uProgress, 2.4) * 0.78;
+              vec3 col = mix(vec3(1.0, 0.64, 0.16), vec3(1.0, 0.96, 0.78), flash);
+              gl_FragColor = vec4(col * 1.25, clamp((ring + flash) * pow(1.0 - uProgress, 1.45) * smoothstep(1.0, 0.75, r), 0.0, 1.0));
+            }
+          `,
+          transparent: true,
+          depthWrite: false,
+          blending: THREE.AdditiveBlending
+        });
+        const mesh = new THREE.Mesh(flareGeo, fMat);
+        mesh.visible = false;
+        mesh.renderOrder = 9;
+        scene.add(mesh);
+        flares.push({ mesh, mat: fMat, startTime: -999 });
+      }
+
+      let nextSlot = 0;
+      const raycaster = new THREE.Raycaster();
+      const ndc = new THREE.Vector2();
+      const hitPlane = new THREE.Plane();
+      const planeNormal = new THREE.Vector3();
+      const treeCenter = new THREE.Vector3(0, 5.6, 0);
+      const hitPoint = new THREE.Vector3();
+
+      const spawnAtWorldPos = (worldPoint, currentTime) => {
+        const slot = nextSlot;
+        nextSlot = (nextSlot + 1) % SLOTS;
+        origins[slot].copy(worldPoint);
+        startTimes[slot] = currentTime;
+        flares[slot].mesh.position.copy(worldPoint);
+        flares[slot].mesh.visible = true;
+        flares[slot].startTime = currentTime;
+        flares[slot].mat.uniforms.uProgress.value = 0.0;
+      };
+
+      const triggerAtScreenPos = (clientX, clientY, currentTime) => {
+        ndc.x = (clientX / window.innerWidth) * 2 - 1;
+        ndc.y = -(clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(ndc, camera);
+        camera.getWorldDirection(planeNormal).negate();
+        hitPlane.setFromNormalAndCoplanarPoint(planeNormal, treeCenter);
+        if (!raycaster.ray.intersectPlane(hitPlane, hitPoint)) hitPoint.copy(treeCenter);
+        hitPoint.y = THREE.MathUtils.clamp(hitPoint.y, 1.4, STAR_Y + 0.5);
+        const horizLen = Math.hypot(hitPoint.x, hitPoint.z);
+        if (horizLen > 6.5) {
+          const sc = 6.5 / horizLen;
+          hitPoint.x *= sc;
+          hitPoint.z *= sc;
+        }
+        hitPoint.addScaledVector(planeNormal, 0.65 + Math.random() * 0.8);
+        spawnAtWorldPos(hitPoint, currentTime);
+      };
+
+      const update = (currentTime) => {
+        for (const f of flares) {
+          if (!f.mesh.visible) continue;
+          const prog = (currentTime - f.startTime) / 1.05;
+          if (prog >= 1.0) { f.mesh.visible = false; f.mat.uniforms.uProgress.value = 1.0; }
+          else f.mat.uniforms.uProgress.value = prog;
+        }
+      };
+
+      return { triggerAtScreenPos, spawnAtWorldPos, update };
+    }
+
+    /* =========================================================================
+       11. 装配完整 3D 小恐龙圣诞树场景与从无到有生成动画
+       ========================================================================= */
+    createMidnightBackdrop();
+    const distantStars = createDistantNightStars();
+    const genesisWave = createGenesisWaveRing();
+    const dinoTree = createCartoonDinoTree();
+    createDualGoldenRibbons();
+    const topStarObj = createTreeTopOctagramStar();
+    createGroundStardustArray();
+    createRisingFireflies();
+    const wishSystem = createGoldenStarlightBurstSystem();
+
+    const titleOverlay = document.getElementById('title-overlay');
+    let buildTime = 0;
+    let starBurstTriggered = false;
+    let titleShown = false;
+
+    function resetGenesisAnimation() {
+      buildTime = 0;
+      starBurstTriggered = false;
+      titleShown = false;
+      titleOverlay.classList.remove('is-visible');
+      topStarObj.group.visible = false;
+      topStarObj.group.scale.setScalar(0.01);
+      topStarObj.haloMat.uniforms.uStarAlpha.value = 0;
+      sharedUniforms.uBuildTime.value = 0;
+      sharedUniforms.uGroundBuild.value = 0;
+      sharedUniforms.uRibbonGrow.value = 0;
+      starPointLight.intensity = 0;
+      basePointLight.intensity = 0;
+    }
+
+    /* =========================================================================
+       12. 交互事件与窗口自适应
+       ========================================================================= */
+    let pointerDownX = 0;
+    let pointerDownY = 0;
+    let pointerDownTime = 0;
+    let pointerOnCanvas = false;
+
+    const glassControls = document.getElementById('glass-controls');
+    const hintCaption = document.getElementById('hint-caption');
+
+    ['pointerdown', 'pointerup', 'mousedown', 'touchstart'].forEach((evt) => {
+      glassControls.addEventListener(evt, (e) => e.stopPropagation());
+    });
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      if (e.target !== renderer.domElement) return;
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      pointerOnCanvas = true;
+      pointerDownX = e.clientX;
+      pointerDownY = e.clientY;
+      pointerDownTime = performance.now();
+    });
+
+    renderer.domElement.addEventListener('pointerup', (e) => {
+      if (!pointerOnCanvas || e.target !== renderer.domElement) return;
+      pointerOnCanvas = false;
+      const dist = Math.hypot(e.clientX - pointerDownX, e.clientY - pointerDownY);
+      const elapsed = performance.now() - pointerDownTime;
+      if (dist < 7 && elapsed < 380) {
+        wishSystem.triggerAtScreenPos(e.clientX, e.clientY, sharedUniforms.uTime.value);
+        hintCaption.classList.add('is-faded');
+      }
+    });
+
+    const btnReplay = document.getElementById('btn-replay');
+    const btnRotate = document.getElementById('btn-rotate');
+    const rotateLabel = document.getElementById('rotate-label');
+
+    btnReplay.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetGenesisAnimation();
+    });
+
+    btnRotate.addEventListener('click', (e) => {
+      e.stopPropagation();
+      autoRotateEnabled = !autoRotateEnabled;
+      if (resumeRotateTimer) {
+        clearTimeout(resumeRotateTimer);
+        resumeRotateTimer = null;
+      }
+      controls.autoRotate = autoRotateEnabled;
+      rotateLabel.textContent = autoRotateEnabled ? '自动旋转' : '旋转暂停';
+      btnRotate.classList.toggle('is-active', autoRotateEnabled);
+      btnRotate.classList.toggle('is-spinning', autoRotateEnabled);
+      btnRotate.setAttribute('aria-pressed', String(autoRotateEnabled));
+    });
+
+    window.addEventListener('resize', () => {
+      pixelRatio = getPixelRatio();
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+
+      setResponsiveCamera(false);
+      renderer.setPixelRatio(pixelRatio);
+      renderer.setSize(w, h);
+      composer.setPixelRatio(pixelRatio);
+      composer.setSize(w, h);
+      bloomPass.resolution.set(w, h);
+
+      sharedUniforms.uPixelRatio.value = pixelRatio;
+      sharedUniforms.uResolution.value.set(w, h);
+    });
+
+    /* =========================================================================
+       13. 60fps 动画主循环
+       ========================================================================= */
+    const clock = new THREE.Clock();
+    const smoothstep = (edge0, edge1, x) => {
+      const t = THREE.MathUtils.clamp((x - edge0) / (edge1 - edge0), 0, 1);
+      return t * t * (3 - 2 * t);
+    };
+    const crownPoint = new THREE.Vector3(0, STAR_Y, 0);
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.elapsedTime;
+      buildTime += dt;
+
+      sharedUniforms.uTime.value = elapsed;
+      sharedUniforms.uBuildTime.value = buildTime;
+
+      // 第一幕：树底星尘光阵展开
+      const groundBuild = smoothstep(0.15, 1.85, buildTime);
+      sharedUniforms.uGroundBuild.value = groundBuild;
+      basePointLight.intensity = groundBuild * 1.4;
+
+      // 第二幕：3D 小恐龙树身与双螺旋丝带自下而上生长
+      genesisWave.update(buildTime);
+      dinoTree.updateDinos(elapsed, buildTime);
+      sharedUniforms.uRibbonGrow.value = smoothstep(1.05, 4.65, buildTime);
+
+      // 第三幕：树顶 3D 八角星点亮
+      const starGrow = smoothstep(4.55, 5.65, buildTime);
+      if (starGrow > 0.002) {
+        topStarObj.group.visible = true;
+        const easeStar = 1 - Math.pow(1 - starGrow, 3);
+        const popStar = easeStar + Math.sin(starGrow * Math.PI) * 0.14 * (1 - starGrow);
+        topStarObj.group.scale.setScalar(Math.max(0.01, popStar));
+        topStarObj.group.rotation.y = elapsed * 0.42 + (1 - easeStar) * Math.PI * 1.5;
+        topStarObj.group.position.y = STAR_Y + Math.sin(elapsed * 1.55) * 0.08 - (1 - easeStar) * 0.45;
+        topStarObj.haloMat.uniforms.uStarAlpha.value = easeStar;
+        starPointLight.intensity = easeStar * 2.4;
+      }
+
+      if (!starBurstTriggered && buildTime >= 4.68) {
+        starBurstTriggered = true;
+        wishSystem.spawnAtWorldPos(crownPoint, elapsed);
+      }
+
+      if (!titleShown && buildTime >= 5.10) {
+        titleShown = true;
+        titleOverlay.classList.add('is-visible');
+      }
+
+      distantStars.rotation.y = elapsed * 0.008;
+      wishSystem.update(elapsed);
+
+      controls.update();
+      composer.render();
+    }
+
+    animate();
+  </script>
+</body>
+</html>
