@@ -306,6 +306,10 @@
       <span>重播绘树</span>
     </button>
     <span class="glass-divider" aria-hidden="true"></span>
+    <button id="btn-snow" class="glass-btn" type="button" title="切换漫天飞雪 / 极夜暴雪模式" aria-pressed="false">
+      <span>暴雪</span>
+    </button>
+    <span class="glass-divider" aria-hidden="true"></span>
     <button id="btn-code" class="glass-btn" type="button" title="显示或隐藏左侧代码" aria-pressed="true">
       <span>代码</span>
     </button>
@@ -439,6 +443,8 @@
 
     const sharedUniforms = {
       uTime: { value: 0 },
+      uSnowTime: { value: 0 },
+      uSnowBoost: { value: 1.0 },
       uBuildProgress: { value: 0 },
       uBuildHeightNorm: { value: 0 }, // 精确同步彗星银星实时高度，树干/松枝/粒子/丝带严丝合缝跟随生长
       uGroundReveal: { value: 0 },
@@ -865,48 +871,140 @@
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       })));
 
-      // 飘落冰晶细雪（420 颗）
-      const snowCount = 420;
-      const fPos = new Float32Array(snowCount * 3), fMeta = new Float32Array(snowCount * 3);
+      // 电影级漫天飞雪系统：
+      // (1) 1,650 颗多景深柔光飘雪微粒（近大远小光学散景，随极地微风斜掠纷飞）
+      const snowCount = 1650;
+      const fPos = new Float32Array(snowCount * 3), fMeta = new Float32Array(snowCount * 4);
       for (let i = 0; i < snowCount; i++) {
-        fPos[i * 3] = (Math.random() - 0.5) * 40;
-        fPos[i * 3 + 1] = Math.random() * 19;
-        fPos[i * 3 + 2] = (Math.random() - 0.5) * 30;
-        fMeta[i * 3] = 2.0 + Math.random() * 4.4;
-        fMeta[i * 3 + 1] = Math.random() * Math.PI * 2;
-        fMeta[i * 3 + 2] = 0.024 + Math.random() * 0.036;
+        fPos[i * 3] = (Math.random() - 0.5) * 48;
+        fPos[i * 3 + 1] = Math.random() * 22;
+        fPos[i * 3 + 2] = (Math.random() - 0.45) * 34;
+        fMeta[i * 4] = 2.0 + Math.pow(Math.random(), 1.2) * 5.2; // 尺寸
+        fMeta[i * 4 + 1] = Math.random() * Math.PI * 2;          // 飘摆相位
+        fMeta[i * 4 + 2] = 0.028 + Math.random() * 0.044;        // 下落速度
+        fMeta[i * 4 + 3] = 0.65 + Math.random() * 0.75;          // 随风横飘幅度
       }
       const fGeo = new THREE.BufferGeometry();
       fGeo.setAttribute('position', new THREE.BufferAttribute(fPos, 3));
-      fGeo.setAttribute('aMeta', new THREE.BufferAttribute(fMeta, 3));
-      fGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 8, 0), 30);
+      fGeo.setAttribute('aMeta', new THREE.BufferAttribute(fMeta, 4));
+      fGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), 34);
       const snowPts = new THREE.Points(fGeo, new THREE.ShaderMaterial({
-        uniforms: { uTime: sharedUniforms.uTime, uPixelRatio: sharedUniforms.uPixelRatio },
+        uniforms: {
+          uSnowTime: sharedUniforms.uSnowTime,
+          uSnowBoost: sharedUniforms.uSnowBoost,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
         vertexShader: /* glsl */ `
-          attribute vec3 aMeta; uniform float uTime; uniform float uPixelRatio; varying float vAlpha;
+          attribute vec4 aMeta;
+          uniform float uSnowTime; uniform float uSnowBoost; uniform float uPixelRatio;
+          varying float vAlpha; varying float vDepthSoft;
           void main() {
-            float fall = fract(position.y / 19.0 - uTime * aMeta.z);
-            float y = fall * 19.0;
-            float x = position.x + sin(aMeta.y + uTime * 0.35) * 0.95;
-            float z = position.z + cos(aMeta.y + uTime * 0.28) * 0.65;
+            float fall = fract(position.y / 22.0 - uSnowTime * aMeta.z);
+            float y = fall * 22.0;
+            float windDrift = fract((position.x + 24.0 + uSnowTime * 0.42 * aMeta.w) / 48.0) * 48.0 - 24.0;
+            float x = windDrift + sin(aMeta.y + uSnowTime * 0.55) * 1.15 * aMeta.w;
+            float z = position.z + cos(aMeta.y * 1.3 + uSnowTime * 0.42) * 0.75;
             vec4 mv = modelViewMatrix * vec4(x, y, z, 1.0);
-            float dist = max(-mv.z, 1.0);
-            vAlpha = smoothstep(0.0, 0.12, fall) * smoothstep(1.0, 0.88, fall) * smoothstep(3.0, 7.0, dist) * 0.55;
-            gl_PointSize = clamp(aMeta.x * uPixelRatio * (23.0 / dist), 1.4, 15.0);
+            float dist = max(-mv.z, 1.2);
+            vDepthSoft = smoothstep(5.5, 16.0, dist);
+            float boostAlpha = mix(0.76, 1.0, clamp(uSnowBoost - 1.0, 0.0, 1.0));
+            vAlpha = smoothstep(0.0, 0.10, fall) * smoothstep(1.0, 0.90, fall) * smoothstep(2.2, 6.2, dist) * boostAlpha;
+            gl_PointSize = clamp(aMeta.x * uPixelRatio * (24.0 / dist), 1.5, 18.0);
             gl_Position = projectionMatrix * mv;
           }
         `,
         fragmentShader: /* glsl */ `
-          varying float vAlpha;
+          varying float vAlpha; varying float vDepthSoft;
           void main() {
+            if (vAlpha <= 0.005) discard;
             float r = length(gl_PointCoord - 0.5) * 2.0; if (r > 1.0) discard;
-            gl_FragColor = vec4(vec3(0.86, 0.95, 1.0), exp(-r * r * 4.2) * smoothstep(1.0, 0.65, r) * vAlpha);
+            float sharp = mix(2.6, 5.2, vDepthSoft);
+            float alpha = (exp(-r * r * sharp) * 0.78 + exp(-r * r * 14.0) * 0.35) * smoothstep(1.0, 0.68, r) * vAlpha;
+            gl_FragColor = vec4(vec3(0.90, 0.96, 1.0), clamp(alpha, 0.0, 1.0));
           }
         `,
         transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
       }));
       snowPts.frustumCulled = false;
+      snowPts.renderOrder = 11;
       scene.add(snowPts);
+
+      // (2) 360 片精致旋转六角晶莹雪花（单 DrawCall 着色器自转贴图，前景虚化大雪花 + 中景穿树旋舞雪花！）
+      const flakeCount = 360;
+      const cfPos = new Float32Array(flakeCount * 3);
+      const cfMeta = new Float32Array(flakeCount * 4);
+      const cfCol = new Float32Array(flakeCount * 3);
+      const sfWhite = new THREE.Color('#ffffff');
+      const sfIce = new THREE.Color('#c8ecff');
+      const sfLilac = new THREE.Color('#e2d6ff');
+
+      for (let i = 0; i < flakeCount; i++) {
+        const isForeground = i < 110;
+        cfPos[i * 3] = (Math.random() - 0.5) * (isForeground ? 32 : 44);
+        cfPos[i * 3 + 1] = Math.random() * 22;
+        cfPos[i * 3 + 2] = isForeground ? (6.0 + Math.random() * 12.5) : (-12.0 + Math.random() * 18.5);
+        cfMeta[i * 4] = isForeground ? (13.0 + Math.random() * 14.0) : (7.5 + Math.random() * 9.5); // 清晰六角晶花尺寸
+        cfMeta[i * 4 + 1] = Math.random() * Math.PI * 2;                                            // 初始旋转角
+        cfMeta[i * 4 + 2] = (Math.random() < 0.5 ? -1 : 1) * (0.45 + Math.random() * 0.85);         // 旋转速度
+        cfMeta[i * 4 + 3] = 0.022 + Math.random() * 0.032;                                          // 飘落速度
+        const c = Math.random() < 0.56 ? sfWhite : (Math.random() < 0.84 ? sfIce : sfLilac);
+        cfCol[i * 3] = c.r; cfCol[i * 3 + 1] = c.g; cfCol[i * 3 + 2] = c.b;
+      }
+
+      const cfGeo = new THREE.BufferGeometry();
+      cfGeo.setAttribute('position', new THREE.BufferAttribute(cfPos, 3));
+      cfGeo.setAttribute('aMeta', new THREE.BufferAttribute(cfMeta, 4));
+      cfGeo.setAttribute('aColor', new THREE.BufferAttribute(cfCol, 3));
+      cfGeo.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 9, 0), 34);
+
+      const crystalSnowTex = makeCrystalSnowflakeTexture();
+      const crystalFlakePts = new THREE.Points(cfGeo, new THREE.ShaderMaterial({
+        uniforms: {
+          uMap: { value: crystalSnowTex },
+          uSnowTime: sharedUniforms.uSnowTime,
+          uSnowBoost: sharedUniforms.uSnowBoost,
+          uPixelRatio: sharedUniforms.uPixelRatio
+        },
+        vertexShader: /* glsl */ `
+          attribute vec4 aMeta; attribute vec3 aColor;
+          uniform float uSnowTime; uniform float uSnowBoost; uniform float uPixelRatio;
+          varying vec3 vColor; varying float vAlpha; varying float vAngle;
+          void main() {
+            float fall = fract(position.y / 22.0 - uSnowTime * aMeta.w);
+            float y = fall * 22.0;
+            float windX = fract((position.x + 22.0 + uSnowTime * 0.52) / 44.0) * 44.0 - 22.0;
+            float x = windX + sin(aMeta.y + uSnowTime * 0.62) * 1.45;
+            float z = position.z + cos(aMeta.y + uSnowTime * 0.45) * 0.90;
+            vec4 mv = modelViewMatrix * vec4(x, y, z, 1.0);
+            float dist = max(-mv.z, 2.0);
+            vAngle = aMeta.y + uSnowTime * aMeta.z;
+            float twinkle = 0.72 + 0.28 * sin(uSnowTime * 2.4 + aMeta.y * 3.0);
+            vColor = aColor * (0.95 + 0.22 * twinkle);
+            float boost = mix(0.84, 1.05, clamp(uSnowBoost - 1.0, 0.0, 1.0));
+            vAlpha = smoothstep(0.0, 0.12, fall) * smoothstep(1.0, 0.88, fall) * smoothstep(2.4, 6.8, dist) * twinkle * boost;
+            gl_PointSize = clamp(aMeta.x * uPixelRatio * (22.0 / dist), 6.0, 48.0);
+            gl_Position = projectionMatrix * mv;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform sampler2D uMap;
+          varying vec3 vColor; varying float vAlpha; varying float vAngle;
+          void main() {
+            if (vAlpha <= 0.01) discard;
+            vec2 p = gl_PointCoord - 0.5;
+            float c = cos(vAngle), s = sin(vAngle);
+            vec2 rotUv = mat2(c, -s, s, c) * p + 0.5;
+            if (rotUv.x < 0.0 || rotUv.x > 1.0 || rotUv.y < 0.0 || rotUv.y > 1.0) discard;
+            vec4 tex = texture2D(uMap, rotUv);
+            if (tex.a < 0.02) discard;
+            gl_FragColor = vec4(vColor * tex.rgb, tex.a * vAlpha * 0.88);
+          }
+        `,
+        transparent: true, depthWrite: false, blending: THREE.AdditiveBlending
+      }));
+      crystalFlakePts.frustumCulled = false;
+      crystalFlakePts.renderOrder = 12;
+      scene.add(crystalFlakePts);
 
       // 树周缓缓升腾的流金与冰蓝星钻萤火虫（360 颗，增强梦幻华丽感）
       const riseCount = 360;
@@ -2970,6 +3068,16 @@
       resetAnimation();
     });
 
+    const btnSnow = document.getElementById('btn-snow');
+    let blizzardMode = false;
+    btnSnow.addEventListener('click', (e) => {
+      e.stopPropagation();
+      blizzardMode = !blizzardMode;
+      sharedUniforms.uSnowBoost.value = blizzardMode ? 1.85 : 1.0;
+      btnSnow.querySelector('span').textContent = blizzardMode ? '柔雪' : '暴雪';
+      btnSnow.setAttribute('aria-pressed', String(blizzardMode));
+    });
+
     const btnCode = document.getElementById('btn-code');
     let codeVisible = true;
     btnCode.addEventListener('click', (e) => {
@@ -3011,6 +3119,7 @@
       animTime += dt;
 
       sharedUniforms.uTime.value = elapsed;
+      sharedUniforms.uSnowTime.value += dt * (blizzardMode ? 1.95 : 1.0);
 
       // 0.0s - 1.8s：冰湖涟漪与树基薄霜微粒缓慢显现
       const groundReveal = smoothstep(0.0, 1.8, animTime);
